@@ -229,3 +229,29 @@ def test_exact_trigger_reason_prevents_dual_red_contradiction() -> None:
     )
     assert "PR 99.6" in yellow_reason and "敘事突變" in yellow_reason
 
+    # 驗證彎引號＋前綴詞重複引文會被自動去重
+    dedup_payload = build_narrator_payload(
+        {
+            "event_id": "MDT_2025_Q4",
+            "symbol": "MDT",
+            "year": 2025,
+            "quarter": 4,
+            "call_date": "2025-05-21",
+            "tier": "YELLOW_SHIFT",
+            "evasive_quote_raw": "It's highly likely that the impact from tariffs will change, and we'll keep you updated.",
+            "extra_quotes_json": json.dumps(
+                {
+                    "bullish_quotes": [],
+                    "warning_quotes": [
+                        {
+                            "section": "QA",
+                            "speaker": "CFO",
+                            "text": "All that said, it’s highly likely that the impact from tariffs will change, and we’ll keep you updated.",
+                        }
+                    ],
+                }
+            ),
+        }
+    )
+    assert len(dedup_payload["current_evidence"]["warning_quotes"]) == 1
+

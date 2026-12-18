@@ -88,6 +88,25 @@ NARRATOR_RESPONSE_FORMAT: Dict[str, Any] = {
 }
 
 
+def _is_duplicate_quote(candidate: str, existing_items: List[Dict[str, str]]) -> bool:
+    """正規化引號與標點後比對關鍵詞重疊，避免 v2 原句與補抽原句因前綴詞或彎引號而重複。"""
+    def _words(s: str) -> set[str]:
+        cleaned = (s or "").lower().replace("’", "'").replace("“", '"').replace("”", '"')
+        return {w for w in "".join(ch if ch.isalnum() or ch == "'" else " " for ch in cleaned).split() if len(w) > 2}
+
+    cand_words = _words(candidate)
+    if not cand_words:
+        return True
+    for item in existing_items:
+        ex_words = _words(item.get("text", ""))
+        if not ex_words:
+            continue
+        overlap = len(cand_words & ex_words) / min(len(cand_words), len(ex_words))
+        if overlap >= 0.70:
+            return True
+    return False
+
+
 def _parse_json_safe(raw: Optional[str], default: Any) -> Any:
     if not raw:
         return default
@@ -210,11 +229,11 @@ def build_narrator_payload(
 
     # 確保 v2 還原後的基礎看多／警戒原句一定納入
     base_opt = str(current_row.get("optimistic_quote_raw") or current_row.get("optimistic_quote_anon") or "").strip()
-    if base_opt and not any(base_opt[:40].lower() in x["text"].lower() for x in bullish_list):
+    if base_opt and not _is_duplicate_quote(base_opt, bullish_list):
         bullish_list.insert(0, {"section": "PREPARED", "speaker": "Management", "text": base_opt})
 
     base_evas = str(current_row.get("evasive_quote_raw") or current_row.get("evasive_quote_anon") or "").strip()
-    if base_evas and not any(base_evas[:40].lower() in x["text"].lower() for x in warning_list):
+    if base_evas and not _is_duplicate_quote(base_evas, warning_list):
         warning_list.insert(0, {"section": "QA", "speaker": "Management", "text": base_evas})
 
     prev_ctx: Optional[Dict[str, Any]] = None
