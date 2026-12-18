@@ -10,12 +10,12 @@ SQLAlchemy==2.1.10
 # LLM & Structured Output
 openai==3.60.0
 
-# Optional Cloud Postgres Driver (install when deploying to Supabase)
-# psycopg2-binary>=2.9.9
+# Web UI (Phase 4 Streamlit Public Beta)
+streamlit==1.68.0
+plotly==7.2.0
 
-# Phase 4 Web UI (install before launching Streamlit)
-# streamlit>=1.40.0
-# plotly>=5.24.0
+# Optional Cloud Postgres Driver (uncomment or install when deploying to Supabase)
+# psycopg2-binary>=2.9.9
 
 # Testing
 pytest==9.2.0
