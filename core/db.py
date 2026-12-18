@@ -174,12 +174,14 @@ def init_db(engine: Engine) -> None:
     metadata.create_all(engine)
 
 
-def _clean_row_for_db(row: Dict[str, Any], valid_cols: set[str]) -> Dict[str, Any]:
-    """過濾非表內欄位並將 NaN 轉為 None，確保 SQLite 與 PostgreSQL 寫入一致。"""
+def _clean_row_for_db(row: Dict[str, Any], valid_cols: Sequence[str]) -> Dict[str, Any]:
+    """統一補齊所有表內欄位（缺失值填 None）並將 NaN 轉為 None，確保 SQLAlchemy 批次寫入鍵值完全對齊。"""
     cleaned: Dict[str, Any] = {}
-    for k, v in row.items():
-        if k not in valid_cols:
+    for k in valid_cols:
+        if k not in row:
+            cleaned[k] = None
             continue
+        v = row[k]
         if isinstance(v, float) and np.isnan(v):
             cleaned[k] = None
         elif isinstance(v, (np.floating,)):
@@ -197,19 +199,25 @@ def _clean_row_for_db(row: Dict[str, Any], valid_cols: set[str]) -> Dict[str, An
 # ==================== 高階 Python 資料存取函式 ====================
 def upsert_call_scores(engine: Engine, rows: Iterable[Dict[str, Any]], batch_size: int = 500) -> int:
     """批次冪等寫入（覆蓋同 event_id）call_scores，回傳寫入筆數。"""
-    valid_cols = {c.name for c in call_scores_table.columns}
+    valid_cols = [c.name for c in call_scores_table.columns]
     prepared = [_clean_row_for_db(r, valid_cols) for r in rows]
     if not prepared:
         return 0
 
     now_iso = datetime.now(timezone.utc).isoformat()
     for r in prepared:
-        r.setdefault("created_at", now_iso)
-        r.setdefault("tier_flags_json", "[]")
-        r.setdefault("is_cold_start", False)
-        r.setdefault("optimistic_quote_aligned", False)
-        r.setdefault("evasive_quote_aligned", False)
-        r.setdefault("pr_window_n", 0)
+        if r.get("created_at") is None:
+            r["created_at"] = now_iso
+        if r.get("tier_flags_json") is None:
+            r["tier_flags_json"] = "[]"
+        if r.get("is_cold_start") is None:
+            r["is_cold_start"] = False
+        if r.get("optimistic_quote_aligned") is None:
+            r["optimistic_quote_aligned"] = False
+        if r.get("evasive_quote_aligned") is None:
+            r["evasive_quote_aligned"] = False
+        if r.get("pr_window_n") is None:
+            r["pr_window_n"] = 0
 
     with engine.begin() as conn:
         for start in range(0, len(prepared), batch_size):
@@ -222,7 +230,7 @@ def upsert_call_scores(engine: Engine, rows: Iterable[Dict[str, Any]], batch_siz
 
 def upsert_embeddings(engine: Engine, rows: Iterable[Dict[str, Any]], batch_size: int = 500) -> int:
     """批次冪等寫入 section_embeddings，回傳寫入筆數。"""
-    valid_cols = {c.name for c in section_embeddings_table.columns}
+    valid_cols = [c.name for c in section_embeddings_table.columns]
     prepared = [_clean_row_for_db(r, valid_cols) for r in rows]
     if not prepared:
         return 0

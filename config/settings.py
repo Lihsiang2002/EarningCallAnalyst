@@ -128,6 +128,40 @@ TIER_META: Dict[str, Dict[str, str]] = {
 }
 
 
+# ==================== 文本清洗與雙區塊切分規則 ====================
+@dataclass(frozen=True)
+class CleanSettings:
+    """法說會 Prepared/Q&A 雙區塊切分與品質門檻（與歷史 4,412 場處理基準完全一致）。"""
+
+    header_speaker_labels: Tuple[str, ...] = (
+        "executives",
+        "analysts",
+        "corporate participants",
+        "conference call participants",
+        "company participants",
+        "presentation",
+    )
+    qa_handoff_patterns: Tuple[str, ...] = (
+        r"question[\s\-]+and[\s\-]+answer",
+        r"\bq\s*&\s*a\b",
+        r"first question comes from",
+        r"our first question",
+        r"open the (?:floor|line|lines|call) for questions",
+        r"open it up (?:for|to) questions",
+        r"we will now begin the question",
+        r"(?:happy|pleased|ready) to take (?:your )?questions",
+        r"ready for (?:your )?questions",
+        r"concludes our (?:formal|prepared) (?:remarks|comments)",
+        r"\[operator instructions?\]",
+        r"we(?:'ll| will) (?:go|move) first to",
+        r"limit yourself to one",
+        r"turn (?:the call )?(?:back )?over to (?:the )?operator",
+    )
+    min_prepared_words_before_qa: int = 200
+    min_qa_words: int = 80
+    min_total_words: int = 250
+
+
 # ==================== Public Beta 防刷護欄設定 ====================
 @dataclass(frozen=True)
 class GuardrailSettings:
@@ -141,6 +175,7 @@ class GuardrailSettings:
 
 MODEL_LOCK = ModelLockSettings()
 RADAR_RULES = RadarRuleSettings()
+CLEAN_CFG = CleanSettings()
 GUARDRAILS = GuardrailSettings()
 
 

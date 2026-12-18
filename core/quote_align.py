@@ -18,7 +18,7 @@ from config.settings import RADAR_RULES
 
 
 _PLACEHOLDER_RX = re.compile(
-    r"\[(?:COMPANY|PRODUCT|EXECUTIVE|ANALYST|YEAR|CURRENT_QUARTER)\]",
+    r"\[(?:COMPANY|PRODUCT|EXECUTIVE|ANALYST|YEAR|FISCAL_YEAR|CURRENT_QUARTER)\]",
     flags=re.IGNORECASE,
 )
 _WORD_RX = re.compile(r"[a-z0-9]+(?:'[a-z]+)?", flags=re.IGNORECASE)
@@ -97,9 +97,16 @@ def _try_regex_anchor_match(anon_quote: str, raw_text: str) -> Optional[str]:
         ep = ep.replace("\\'", r"['’]")
         escaped_parts.append(ep)
 
-    pattern_str = r"[^.\n]{1,70}?".join(escaped_parts)
+    # 允許公司縮寫含句點（如 Apple Inc. / U.S.），僅在遇到句點＋空白＋大寫字母時視為句尾
+    wildcard = r"(?:(?!\.\s+(?-i:[A-Z]))[^\n]){1,70}?"
+    pattern_str = wildcard.join(escaped_parts)
+    # 若引文開頭本身就是佔位符（如 "[COMPANY] expects..."），改從句首／講者冒號後錨定整個實體名稱
+    if parts and not parts[0].strip():
+        rest_pattern = wildcard.join(escaped_parts[1:])
+        pattern_str = rf"(?:^|(?<=[.!?]\s)|(?<=:\s)){wildcard}{rest_pattern}"
+
     try:
-        m = re.search(pattern_str, raw_text, flags=re.IGNORECASE)
+        m = re.search(pattern_str, raw_text, flags=re.IGNORECASE | re.MULTILINE)
     except re.error:
         return None
     if not m:
