@@ -1,0 +1,1 @@
+"""Transcript ingestion adapters package."""

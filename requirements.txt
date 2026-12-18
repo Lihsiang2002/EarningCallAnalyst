@@ -1,0 +1,21 @@
+# Core Runtime & Data
+numpy==2.5.5
+pandas==3.1.1
+pyarrow==26.0.1
+PyYAML==6.0.4
+python-dotenv==1.2.4
+requests==2.34.2
+SQLAlchemy==2.1.10
+
+# LLM & Structured Output
+openai==3.60.0
+
+# Optional Cloud Postgres Driver (install when deploying to Supabase)
+# psycopg2-binary>=2.9.9
+
+# Phase 4 Web UI (install before launching Streamlit)
+# streamlit>=1.40.0
+# plotly>=5.24.0
+
+# Testing
+pytest==9.2.0
