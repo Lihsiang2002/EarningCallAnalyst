@@ -16,7 +16,11 @@ if str(_APP_ROOT) not in sys.path:
 
 from config.settings import TIER_GREEN
 from core.db import create_db_engine, init_db, upsert_call_scores
-from core.narrator import build_narrator_payload, generate_plain_report
+from core.narrator import (
+    build_exact_trigger_reason,
+    build_narrator_payload,
+    generate_plain_report,
+)
 from core.scoring import (
     chunk_text_by_budget,
     embed_transcript_sections_sync,
@@ -190,3 +194,38 @@ def test_narrator_payload_and_permanent_cache(tmp_path: Path) -> None:
     assert cached2 is True and tok2 == 0
     assert call_counter["n"] == 1  # 第二次讀取 100% 命中快取，不重叫 API
     assert rep1["headline"] == rep2["headline"]
+
+
+def test_exact_trigger_reason_prevents_dual_red_contradiction() -> None:
+    """語氣雖回升但因高模糊+高閃躲亮紅燈時，觸發原因必須明示回升＋雙紅燈，禁止誤稱語氣轉弱。"""
+    de_like_row = {
+        "opt_vs_trailing_4q_mean": 15.375,
+        "pr_opt_vs_4q": 100.0,
+        "pr_ambiguity": 87.1,
+        "pr_evasiveness": 91.3,
+        "pr_prep_drift_4q": 51.3,
+        "pr_qoq_prep_drift": 50.0,
+    }
+    reason = build_exact_trigger_reason(
+        tier="RED_FLAG",
+        flags=["HIGH_AMBIGUITY_P85", "HIGH_EVASIVENESS_P85", "TONE_INFLECTION_TOP20"],
+        current_row=de_like_row,
+    )
+    assert "回升" in reason
+    assert "高模糊度" in reason and "高閃躲度" in reason
+    assert "切勿描述為語氣轉弱" in reason
+
+    yellow_reason = build_exact_trigger_reason(
+        tier="YELLOW_SHIFT",
+        flags=["NARRATIVE_SHIFT_HIGH_P85"],
+        current_row={
+            "opt_vs_trailing_4q_mean": 1.2,
+            "pr_opt_vs_4q": 53.3,
+            "pr_ambiguity": 40.0,
+            "pr_evasiveness": 35.0,
+            "pr_prep_drift_4q": 99.6,
+            "pr_qoq_prep_drift": 96.0,
+        },
+    )
+    assert "PR 99.6" in yellow_reason and "敘事突變" in yellow_reason
+

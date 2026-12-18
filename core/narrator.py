@@ -97,6 +97,75 @@ def _parse_json_safe(raw: Optional[str], default: Any) -> Any:
         return default
 
 
+def _fmt_pr(val: Any) -> str:
+    if val is None:
+        return "N/A"
+    try:
+        return f"PR {float(val):.1f}"
+    except (TypeError, ValueError):
+        return "N/A"
+
+
+def build_exact_trigger_reason(
+    tier: str,
+    flags: List[str],
+    current_row: Dict[str, Any],
+) -> str:
+    """依實際觸發之 flags 與數值產出零矛盾的確定性燈號原因，杜絕 Narrator AI 誤判。"""
+    flag_set = set(flags)
+    opt_4q = current_row.get("opt_vs_trailing_4q_mean")
+    pr_opt = _fmt_pr(current_row.get("pr_opt_vs_4q"))
+    pr_amb = _fmt_pr(current_row.get("pr_ambiguity"))
+    pr_evas = _fmt_pr(current_row.get("pr_evasiveness"))
+    pr_d4q = _fmt_pr(current_row.get("pr_prep_drift_4q"))
+    pr_dqoq = _fmt_pr(current_row.get("pr_qoq_prep_drift"))
+
+    opt_str = f"{float(opt_4q):+.2f}" if opt_4q is not None else "N/A"
+
+    if tier == "GREEN_CANDIDATE":
+        return (
+            f"本季語氣較自身過去四季平均顯著改善（{opt_str}，近 240 場 {pr_opt}，位居前 20%），"
+            f"且模糊度（{pr_amb}）與 Q&A 閃躲度（{pr_evas}）皆未觸發紅燈，因此列為優先觀察候選。"
+        )
+    if tier == "RED_FLAG":
+        has_dual_red = "HIGH_AMBIGUITY_P85" in flag_set and "HIGH_EVASIVENESS_P85" in flag_set
+        has_tone_drop = "TONE_DETERIORATION_BOT20" in flag_set
+        if has_dual_red and not has_tone_drop:
+            tone_note = (
+                f"雖然本季語氣較自身過去四季回升（{opt_str}，{pr_opt}），但"
+                if (opt_4q is not None and float(opt_4q) > 0)
+                else f"本季語氣較過去四季變化為 {opt_str}（{pr_opt}），且"
+            )
+            return (
+                f"{tone_note}同時觸發「高模糊度（{pr_amb}）」與「Q&A 高閃躲度（{pr_evas}）」雙紅燈，"
+                f"管理層說法透明度偏低，因此列為警戒避雷（切勿描述為語氣轉弱）。"
+            )
+        if has_tone_drop and has_dual_red:
+            return (
+                f"本季語氣較自身過去四季顯著轉弱（{opt_str}，{pr_opt}，落入後 20%），"
+                f"且同時觸發高模糊度（{pr_amb}）與 Q&A 高閃躲度（{pr_evas}）雙紅燈，因此列為警戒避雷。"
+            )
+        return (
+            f"本季語氣較自身過去四季顯著轉弱（{opt_str}，近 240 場 {pr_opt}，落入後 20%），"
+            f"因此列為警戒避雷。"
+        )
+    if tier == "YELLOW_SHIFT":
+        return (
+            f"本季語氣改善幅度和透明度屬中性（語氣較近 4 季 {opt_str}，{pr_opt}），"
+            f"但管理層談話主題與過去四季出現顯著語義偏移（4 季質心偏移 {pr_d4q}、跨季偏移 {pr_dqoq}），"
+            f"代表公司核心敘事出現轉折，因此列為敘事突變觀察。"
+        )
+    if tier == "COLD_START":
+        return (
+            f"資料庫尚缺少該公司過去四季歷史基線，無法計算自身語氣轉折；"
+            f"當季模糊度為 {pr_amb}、Q&A 閃躲度為 {pr_evas}，僅供初次建檔觀察。"
+        )
+    return (
+        f"本季語氣較自身過去四季變化為 {opt_str}（近 240 場 {pr_opt}），"
+        f"模糊度（{pr_amb}）、閃躲度（{pr_evas}）與敘事偏移（{pr_d4q}）皆未觸發異常門檻，屬常態中性。"
+    )
+
+
 def build_narrator_payload(
     current_row: Dict[str, Any],
     prev_row: Optional[Dict[str, Any]] = None,
@@ -106,6 +175,15 @@ def build_narrator_payload(
     tier_info = TIER_META.get(tier, {})
     flags = _parse_json_safe(current_row.get("tier_flags_json"), [])
     extra_quotes = _parse_json_safe(current_row.get("extra_quotes_json"), None)
+    exact_reason = build_exact_trigger_reason(tier, flags, current_row)
+
+    opt_score = current_row.get("optimism_score")
+    opt_vs_4q = current_row.get("opt_vs_trailing_4q_mean")
+    trailing_4q_mean = (
+        round(float(opt_score) - float(opt_vs_4q), 2)
+        if (opt_score is not None and opt_vs_4q is not None)
+        else None
+    )
 
     bullish_list: List[Dict[str, str]] = []
     warning_list: List[Dict[str, str]] = []
@@ -167,7 +245,7 @@ def build_narrator_payload(
         "verdict": {
             "tier": tier,
             "tier_label_zh": tier_info.get("label_zh", tier),
-            "tier_rule_desc": tier_info.get("short_desc", ""),
+            "exact_trigger_reason_zh": exact_reason,
             "flags": flags,
             "is_cold_start": bool(current_row.get("is_cold_start", False)),
             "pr_window_n": int(current_row.get("pr_window_n") or 0),
@@ -176,6 +254,7 @@ def build_narrator_payload(
             "prepared_optimism": current_row.get("prepared_optimism"),
             "qa_optimism": current_row.get("qa_optimism"),
             "optimism_score": current_row.get("optimism_score"),
+            "trailing_4q_mean_optimism": trailing_4q_mean,
             "qa_tone_drop": current_row.get("qa_tone_drop"),
             "guidance_revision": current_row.get("guidance_revision"),
             "qoq_opt_diff": current_row.get("qoq_opt_diff"),
