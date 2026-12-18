@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
@@ -17,6 +18,8 @@ from core.scoring import call_with_retry
 
 
 HTTP_TIMEOUT_SEC: float = 30.0
+_LAST_AV_CALL_TS: float = 0.0
+AV_MIN_INTERVAL_SEC: float = 1.5
 
 
 def _normalize_date(raw_date: Any, fallback_year: int, fallback_quarter: int) -> str:
@@ -53,8 +56,15 @@ def fetch_alpha_vantage(
     api_key: str,
     company_name: str = "",
     gics_sector: str = "",
+    call_date: Optional[str] = None,
 ) -> Optional[IncomingCall]:
-    """抓取 Alpha Vantage EARNINGS_CALL_TRANSCRIPT（原生帶 speaker/content 陣列）。"""
+    """抓取 Alpha Vantage EARNINGS_CALL_TRANSCRIPT（原生帶 speaker/content 陣列，內建 1.5s 節流防觸發 1 req/s 限制）。"""
+    global _LAST_AV_CALL_TS
+    wait = AV_MIN_INTERVAL_SEC - (time.monotonic() - _LAST_AV_CALL_TS)
+    if wait > 0:
+        time.sleep(wait)
+    _LAST_AV_CALL_TS = time.monotonic()
+
     sym = symbol.strip().upper()
     data = _get_json(
         "https://www.alphavantage.co/query",
@@ -86,7 +96,7 @@ def fetch_alpha_vantage(
         symbol=sym,
         year=year,
         quarter=quarter,
-        call_date=_normalize_date(data.get("date"), year, quarter),
+        call_date=call_date or _normalize_date(data.get("date"), year, quarter),
         structured_content=segments,
         company_name=company_name,
         gics_sector=gics_sector,
@@ -205,6 +215,7 @@ def fetch_transcript(
     api_key: Optional[str] = None,
     company_name: str = "",
     gics_sector: str = "",
+    call_date: Optional[str] = None,
 ) -> Optional[IncomingCall]:
     """依 provider 名稱派發抓取單場逐字稿；未查到場次時回傳 None。"""
     key_name = (provider or "").strip().lower()
@@ -213,6 +224,7 @@ def fetch_transcript(
     resolved_key = (api_key or os.getenv("TRANSCRIPT_API_KEY") or "").strip()
     if not resolved_key:
         raise RuntimeError("未設定 TRANSCRIPT_API_KEY，請於 .env 或 GitHub Secrets 填入。")
+    extra = {"call_date": call_date} if (call_date and key_name == "alpha_vantage") else {}
     return PROVIDERS[key_name](
         symbol=symbol,
         year=year,
@@ -220,4 +232,5 @@ def fetch_transcript(
         api_key=resolved_key,
         company_name=company_name,
         gics_sector=gics_sector,
+        **extra,
     )

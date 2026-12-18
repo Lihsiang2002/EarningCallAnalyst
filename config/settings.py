@@ -183,11 +183,13 @@ def load_env(override: bool = False) -> Optional[Path]:
     """依序載入環境變數檔（優先 earnings_radar/.env，其次母專案 config.env）。"""
     from dotenv import load_dotenv
 
+    first_loaded: Optional[Path] = None
     for path in ENV_FILE_CANDIDATES:
         if path.exists():
-            load_dotenv(dotenv_path=path, override=override)
-            return path
-    return None
+            load_dotenv(dotenv_path=path, override=(override if first_loaded is None else False))
+            if first_loaded is None:
+                first_loaded = path
+    return first_loaded
 
 
 def get_database_url(override_url: Optional[str] = None) -> str:
