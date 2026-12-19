@@ -1,9 +1,11 @@
 name: Daily Earnings Call Ingest
 
 on:
-  schedule:
+  # 暫以本機排程（scripts/run_local_daily.ps1）寫入 Supabase；未來改用不鎖 IP 之 OpenAI Key（解法 A）時取消下方兩行註解即恢復雲端排程
+  # schedule:
+  #   - cron: "0 1 * * *"
     # 每天 UTC 01:00（美東盤後約 20:00 / 21:00）自動執行 1 次，吃滿每日 24 次免費額度並順便喚醒 Supabase
-    - cron: "0 1 * * *"
+
   workflow_dispatch:
     inputs:
       max_fetch:

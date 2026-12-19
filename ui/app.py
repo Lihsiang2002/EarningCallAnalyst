@@ -305,7 +305,10 @@ def _render_detail_panel(
                         st.success(f"已完成並快取（耗用 {tok:,} tokens）")
                         st.rerun()
                     except Exception as exc:
-                        st.error(f"生成失敗：{exc}")
+                        if "401" in str(exc) and "IP" in str(exc):
+                            st.info("雲端公開站目前採每日排程預生成快取模式，暫不開放現場重算舊場次；如需即時分析請使用右上角「🧪 貼上分析」並輸入自己的 OpenAI Key。")
+                        else:
+                            st.error(f"生成失敗：{exc}")
 
     # 預設收折：近 8 季走勢圖 ＋ 完整底層量化分數
     with st.expander("📈 展開近 8 季語氣走勢圖", expanded=False):

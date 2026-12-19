@@ -182,7 +182,7 @@ def test_vector_f16_roundtrip_and_usage_limits(tmp_path: Path) -> None:
 @pytest.mark.skipif(not DEFAULT_SQLITE_PATH.exists(), reason="尚未執行 migrate_history.py")
 def test_migrated_sqlite_golden_parity_with_legacy_parquets() -> None:
     """驗證遷移後之本機 SQLite 與母專案既有特徵表完全一致（float16 向量偏移誤差 < 1e-3）。"""
-    engine = create_db_engine()
+    engine = create_db_engine(f"sqlite:///{DEFAULT_SQLITE_PATH.as_posix()}")
     counts = count_table_rows(engine)
     assert counts["call_scores"] >= 4412
     assert counts["section_embeddings"] == counts["call_scores"]
