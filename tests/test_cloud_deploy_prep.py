@@ -130,3 +130,11 @@ def test_sync_sqlite_to_target_copies_all_three_tables_idempotently(tmp_path: Pa
     dst_engine = create_db_engine(dst_url)
     rep = get_plain_report(dst_engine, "AAPL_2024_Q4")
     assert rep is not None and rep["report"]["headline"] == "測試同步快取"
+
+
+def test_normalize_database_url_forces_psycopg2_driver() -> None:
+    from config.settings import get_database_url
+
+    assert get_database_url("postgresql://u:p@host:5432/postgres").startswith("postgresql+psycopg2://")
+    assert get_database_url("postgres://u:p@host:5432/postgres").startswith("postgresql+psycopg2://")
+    assert get_database_url("postgresql+psycopg://u:p@host/db").startswith("postgresql+psycopg://")

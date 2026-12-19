@@ -192,16 +192,26 @@ def load_env(override: bool = False) -> Optional[Path]:
     return first_loaded
 
 
+def normalize_database_url(url: str) -> str:
+    """統一將 postgres:// 或無驅動前綴之 postgresql:// 轉為 postgresql+psycopg2://（相容 SQLAlchemy 2.0/2.1）。"""
+    u = url.strip()
+    if u.startswith("postgres://"):
+        return "postgresql+psycopg2://" + u[len("postgres://") :]
+    if u.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + u[len("postgresql://") :]
+    return u
+
+
 def get_database_url(override_url: Optional[str] = None) -> str:
     """解析資料庫連線字串（未設定 DATABASE_URL 時自動回落至本機 SQLite）。"""
     if override_url:
-        return override_url
+        return normalize_database_url(override_url)
     env_url = (os.getenv("DATABASE_URL") or "").strip()
     if env_url:
         # 相容部分平台提供 postgres:// 前綴，SQLAlchemy 2.x 需 postgresql://
         if env_url.startswith("postgres://"):
-            return "postgresql://" + env_url[len("postgres://") :]
-        return env_url
+            return normalize_database_url(env_url)
+        return normalize_database_url(env_url)
     LOCAL_DATA_DIR.mkdir(parents=True, exist_ok=True)
     return f"sqlite:///{DEFAULT_SQLITE_PATH.as_posix()}"
 
