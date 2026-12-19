@@ -1,21 +1,22 @@
-# Core Runtime & Data
-numpy==2.5.5
-pandas==3.1.1
-pyarrow==26.0.1
-PyYAML==6.0.4
-python-dotenv==1.2.4
-requests==2.34.2
-SQLAlchemy==2.1.10
+# Core Runtime & Data (Python 3.11 / 3.12 / 3.14 跨環境雲端相容區間)
+numpy>=1.26.0,<3.0.0
+pandas>=2.2.0,<4.0.0
+pyarrow>=17.0.0,<27.0.0
+PyYAML>=6.0.1,<7.0.0
+python-dotenv>=1.0.1,<2.0.0
+requests>=2.31.0,<3.0.0
+SQLAlchemy>=2.0.30,<3.0.0
+
+# Cloud PostgreSQL Driver & Free Earnings Date Lookup
+psycopg2-binary>=2.9.9
+yfinance>=0.2.50
 
 # LLM & Structured Output
-openai==3.60.0
+openai>=1.55.0,<4.0.0
 
-# Web UI (Phase 4 Streamlit Public Beta)
-streamlit==1.68.0
-plotly==7.2.0
-
-# Optional Cloud Postgres Driver (uncomment or install when deploying to Supabase)
-# psycopg2-binary>=2.9.9
+# Web UI (Streamlit Public Beta)
+streamlit>=1.40.0,<2.0.0
+plotly>=5.24.0,<8.0.0
 
 # Testing
-pytest==9.2.0
+pytest>=8.0.0

@@ -2,16 +2,19 @@ name: Daily Earnings Call Ingest
 
 on:
   schedule:
-    # 每天 UTC 00:30（美東盤後約 19:30 / 20:30）與 UTC 13:30（美東盤前約 08:30 / 09:30）自動檢查
-    - cron: "30 0 * * 2-6"
-    - cron: "30 13 * * 1-5"
+    # 每天 UTC 01:00（美東盤後約 20:00 / 21:00）自動執行 1 次，吃滿每日 24 次免費額度並順便喚醒 Supabase
+    - cron: "0 1 * * *"
   workflow_dispatch:
     inputs:
+      max_fetch:
+        description: "Max external transcript API fetches (default 24 for Alpha Vantage free tier)"
+        required: false
+        default: "24"
       year:
-        description: "Target fiscal year (optional)"
+        description: "Optional explicit fiscal year (leave empty for auto chronological catch-up)"
         required: false
       quarter:
-        description: "Target fiscal quarter 1-4 (optional)"
+        description: "Optional explicit fiscal quarter 1-4"
         required: false
       dry_run:
         description: "Dry run without OpenAI or DB write"
@@ -21,16 +24,14 @@ on:
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    # 需於 GitHub Repository Secrets 設定 DATABASE_URL、OPENAI_API_KEY、TRANSCRIPT_PROVIDER、TRANSCRIPT_API_KEY
+    # 需於 GitHub Repository Secrets 設定：DATABASE_URL、OPENAI_API_KEY、TRANSCRIPT_PROVIDER、TRANSCRIPT_API_KEY
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install psycopg2-binary
+        run: pip install -r requirements.txt
       - name: Run daily incremental ingest
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -38,7 +39,7 @@ jobs:
           TRANSCRIPT_PROVIDER: ${{ secrets.TRANSCRIPT_PROVIDER }}
           TRANSCRIPT_API_KEY: ${{ secrets.TRANSCRIPT_API_KEY }}
         run: |
-          ARGS=""
+          ARGS="--max-fetch ${{ inputs.max_fetch || '24' }}"
           if [ -n "${{ inputs.year }}" ]; then ARGS="$ARGS --year ${{ inputs.year }}"; fi
           if [ -n "${{ inputs.quarter }}" ]; then ARGS="$ARGS --quarter ${{ inputs.quarter }}"; fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi

@@ -65,8 +65,19 @@ TIER_PRIORITY: Dict[str, int] = {
 }
 
 
+def _bridge_streamlit_secrets() -> None:
+    """將 Streamlit Cloud 的 st.secrets 橋接至 os.environ，與本機 .env 行為完全一致。"""
+    try:
+        for k in ("DATABASE_URL", "OPENAI_API_KEY", "PASTE_PASSCODE", "DAILY_SITE_PASTE_LIMIT", "DAILY_CLIENT_PASTE_LIMIT"):
+            if not os.getenv(k) and k in st.secrets:
+                os.environ[k] = str(st.secrets[k])
+    except Exception:
+        pass
+
+
 @st.cache_resource
 def _get_engine():
+    _bridge_streamlit_secrets()
     load_env()
     eng = create_db_engine()
     init_db(eng)
